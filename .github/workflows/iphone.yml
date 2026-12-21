@@ -1,6 +1,7 @@
 name: iPhone
 on:
   push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       envoyer:
@@ -12,6 +13,8 @@ permissions:
 jobs:
   essai:
     runs-on: macos-15-intel
+    permissions:
+      contents: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +35,12 @@ jobs:
           sleep 20
           xcrun simctl io "$ID" screenshot images/accueil.png
           xcrun simctl spawn "$ID" launchctl list | grep com.cauriwifi.app
+      - name: Publier l'image (branche images)
+        if: always()
+        run: |
+          cd images
+          git init -q -b images && git add . && git -c user.name=essai -c user.email=essai@localhost commit -qm "image de l'essai"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" images
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: images, path: images }
