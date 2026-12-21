@@ -1,0 +1,59 @@
+name: iPhone
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      envoyer:
+        description: Envoyer à Apple (TestFlight)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: if [ -f projet.zip ]; then unzip -oq projet.zip; fi
+      - run: brew install xcodegen && xcodegen generate
+      - name: Compiler
+        run: xcodebuild -project CauriWiFi.xcodeproj -scheme CauriWiFi -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Ouvrir dans un iPhone simulé
+        run: |
+          mkdir -p images
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/CauriWiFi.app
+          xcrun simctl launch "$ID" com.cauriwifi.app
+          sleep 20
+          xcrun simctl io "$ID" screenshot images/accueil.png
+          xcrun simctl spawn "$ID" launchctl list | grep com.cauriwifi.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: images, path: images }
+  envoi:
+    if: github.event_name == 'workflow_dispatch' && inputs.envoyer
+    needs: essai
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: if [ -f projet.zip ]; then unzip -oq projet.zip; fi
+      - run: brew install xcodegen && xcodegen generate
+      - name: Signer et envoyer
+        env:
+          CLE: ${{ secrets.APPLE_CLE_P8 }}
+          CLE_ID: ${{ secrets.APPLE_CLE_ID }}
+          EMETTEUR: ${{ secrets.APPLE_EMETTEUR_ID }}
+          EQUIPE: ${{ secrets.APPLE_EQUIPE_ID }}
+        run: |
+          K="$RUNNER_TEMP/cle.p8"; printf '%s' "$CLE" > "$K"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$K" -authenticationKeyID "$CLE_ID" -authenticationKeyIssuerID "$EMETTEUR")
+          xcodebuild -project CauriWiFi.xcodeproj -scheme CauriWiFi -destination generic/platform=iOS -archivePath build/app.xcarchive DEVELOPMENT_TEAM="$EQUIPE" CURRENT_PROJECT_VERSION="${{ github.run_number }}" "${AUTH[@]}" archive
+          cat > build/envoi.plist <<FIN
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$EQUIPE</string></dict></plist>
+          FIN
+          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportOptionsPlist build/envoi.plist -exportPath build/export "${AUTH[@]}"
+          rm -f "$K"
