@@ -19,7 +19,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: latest-stable }
       - run: xcodebuild -version
-      - run: brew install xcodegen && xcodegen generate
+      - run: curl -fsSL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q xg.zip -d outils && outils/xcodegen/bin/xcodegen generate
       - name: Compiler
         run: xcodebuild -project CauriWiFi.xcodeproj -scheme CauriWiFi -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Ouvrir dans un iPhone simulé
@@ -46,7 +46,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: latest-stable }
       - run: xcodebuild -version
-      - run: brew install xcodegen && xcodegen generate
+      - run: curl -fsSL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q xg.zip -d outils && outils/xcodegen/bin/xcodegen generate
       - name: Signer et envoyer
         env:
           CLE: ${{ secrets.APPLE_CLE_P8 }}
