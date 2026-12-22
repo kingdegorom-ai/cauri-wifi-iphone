@@ -35,6 +35,11 @@ jobs:
           sleep 20
           xcrun simctl io "$ID" screenshot images/accueil.png
           xcrun simctl spawn "$ID" launchctl list | grep com.cauriwifi.app
+          xcrun simctl terminate "$ID" com.cauriwifi.app
+          xcrun simctl launch "$ID" com.cauriwifi.app -demo
+          sleep 25
+          xcrun simctl io "$ID" screenshot images/demo.png
+          xcrun simctl spawn "$ID" launchctl list | grep com.cauriwifi.app
       - name: Publier l'image (branche images)
         if: always()
         run: |
